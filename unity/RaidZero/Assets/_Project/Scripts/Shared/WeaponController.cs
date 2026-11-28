@@ -88,7 +88,7 @@ namespace RaidZero.Shared
           public void Awake()
           {
                List<string> errors = new();
-               
+
 
                _controllerEntity = GetComponent<LivingEntity>();
                if (_controllerEntity == null)
@@ -136,16 +136,23 @@ namespace RaidZero.Shared
                {
                     if (!_state.reloading && _state.reloadTimer <= 0f)
                     {
-                         _state.reloading = true;
-
-                         _state.reloadTimer = 0f;
-                         _state.handRotation = _reloadRotation;
-                         if(_hand != null) _hand.transform.SetLocalPositionAndRotation(_hand.transform.localPosition, Quaternion.Euler(_state.handRotation, 0,0));
-                         ReadHeldWeapon();
-                         if(_heldWeaponStats != null)
+                         if (RaidServer.Instance.CheckReload(Owner, _heldSlot))
                          {
-                              float magMult = _loadedMagazineStats?.reloadMult ?? 1f;
-                              _state.reloadTimer = _heldWeaponStats.reloadTime * magMult;
+                              _state.reloading = true;
+
+                              _state.reloadTimer = 0f;
+                              _state.handRotation = _reloadRotation;
+                              if (_hand != null) _hand.transform.SetLocalPositionAndRotation(_hand.transform.localPosition, Quaternion.Euler(_state.handRotation, 0, 0));
+                              ReadHeldWeapon();
+                              if (_heldWeaponStats != null)
+                              {
+                                   float magMult = _loadedMagazineStats?.reloadMult ?? 1f;
+                                   _state.reloadTimer = _heldWeaponStats.reloadTime * magMult;
+                              }
+                         }
+                         else
+                         {
+                              Debug.Log("Reload unavailable.");
                          }
                     }
                }
@@ -175,7 +182,7 @@ namespace RaidZero.Shared
           public void Reconcile(WeaponState state)
           {
                _state = state;
-               if(_hand != null) _hand.transform.SetLocalPositionAndRotation(_hand.transform.localPosition, Quaternion.Euler(_state.handRotation, 0,0));
+               if (_hand != null) _hand.transform.SetLocalPositionAndRotation(_hand.transform.localPosition, Quaternion.Euler(_state.handRotation, 0, 0));
           }
 
           private void Reload()
@@ -205,7 +212,7 @@ namespace RaidZero.Shared
 
                     _state.reloading = false;
                     _state.handRotation = 0f;
-                    if(_hand != null) _hand.transform.SetLocalPositionAndRotation(_hand.transform.localPosition, Quaternion.Euler(_state.handRotation, 0,0));
+                    if (_hand != null) _hand.transform.SetLocalPositionAndRotation(_hand.transform.localPosition, Quaternion.Euler(_state.handRotation, 0, 0));
                }
           }
 

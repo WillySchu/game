@@ -413,21 +413,23 @@ namespace RaidZero.Net
         /// Reloads the gun in a player's or AI's slot: swaps its magazine for the fullest one that fits in their
         /// rig, then backpack, putting the old one where there's room. False, changing nothing, if there's no gun,
         /// no fuller magazine or no room. A player's client sees the change straight away.
+        /// If doReload is false, just check if the operations would be accepted but do not apply them.
         /// </summary>
-        public bool Reload(string actorId, string weaponSlot)
+        public bool Reload(string actorId, string weaponSlot, bool doReload=true)
         {
             if (!IsActive(actorId))
             {
                 return false;
             }
 
-            var output = _host.Reload(actorId, weaponSlot, out bool reloaded);
+            var output = _host.Reload(actorId, weaponSlot, out bool reloaded, doReload);
             Dispatch(output, ConnectionOfPlayer(actorId));
             return reloaded;
         }
 
         /// <summary>See <see cref="Reload(string, string)"/>, for the player on this connection.</summary>
         public bool Reload(NetworkConnection connection, string weaponSlot) => Reload(PlayerIdOf(connection), weaponSlot);
+        public bool CheckReload(NetworkConnection connection, string weaponSlot) => Reload(PlayerIdOf(connection), weaponSlot, false);
 
         // ---- AI ----
 

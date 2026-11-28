@@ -178,10 +178,10 @@ namespace RaidZero.Raid
         /// Reloads the gun in one of the player's slots (RaidInventoryService.Reload). Unlike firing, the views go
         /// out straight away: it's done once, and the player wants to see their gear change.
         /// </summary>
-        public HostOutput Reload(string playerId, string weaponSlot, out bool reloaded)
+        public HostOutput Reload(string playerId, string weaponSlot, out bool reloaded, bool doReload=true)
         {
             var output = new HostOutput();
-            var result = _service.Reload(playerId, weaponSlot);
+            var result = _service.Reload(playerId, weaponSlot, doReload);
             reloaded = result.Success;
             if (reloaded)
             {
