@@ -520,8 +520,12 @@ namespace RaidZero.Raid
             var into = InventoryTarget.NamedSlot(gun.Id, SlotNames.Magazine);
             if (current == null)
             {
-                var magIntoOp = InventoryOp.Move(best.Id, into);
-                return Apply(playerId, new[] { InventoryOp.Move(best.Id, into) });
+                var ops = new[] { InventoryOp.Move(best.Id, into) };
+                var result = Check(playerId, ops);
+                if (result.Success)
+                {
+                    return doReload ? Apply(playerId, ops) : result;
+                }
             }
 
             foreach (var place in new[] { _tree.ParentOf(best.Id) }.Concat(carriers).Distinct())
@@ -532,7 +536,6 @@ namespace RaidZero.Raid
                 {
                     return doReload ? Apply(playerId, ops) : result;
                 }
-
             }
 
             return RaidInventoryResult.Failed(new InventoryError(current.Id, InventoryErrorCodes.NoSpace, "No room for the magazine coming out."));

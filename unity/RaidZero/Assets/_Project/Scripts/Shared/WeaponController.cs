@@ -136,7 +136,9 @@ namespace RaidZero.Shared
                {
                     if (!_state.reloading && _state.reloadTimer <= 0f)
                     {
-                         if (RaidServer.Instance.CheckReload(Owner, _heldSlot))
+                         // TODO: Predict reload availability on client. currently owning client just assumes the reload is valid so they'll see the "reload animation" immediately.
+                         bool startReload = (IsServerStarted && RaidServer.Instance.CheckReload(Owner, _heldSlot)) || IsOwner;
+                         if (startReload)
                          {
                               _state.reloading = true;
 
