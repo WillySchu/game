@@ -246,6 +246,19 @@ namespace RaidZero.Raid
         /// </summary>
         public RaidInventoryResult Apply(string playerId, IReadOnlyList<InventoryOp> ops)
         {
+            return InventoryOperations(playerId, ops, true);
+        }
+
+        /// <summary>
+        /// Check if the given list of inventory operations would be accepted without performing them.
+        /// </summary>
+        public RaidInventoryResult Check(string playerId, IReadOnlyList<InventoryOp> ops)
+        {
+            return InventoryOperations(playerId, ops, false);
+        }
+
+        private RaidInventoryResult InventoryOperations(string playerId, IReadOnlyList<InventoryOp> ops, bool apply)
+        {
             if (ops == null)
             {
                 throw new ArgumentNullException(nameof(ops));
@@ -283,8 +296,15 @@ namespace RaidZero.Raid
                 }
             }
 
-            var applied = _tree.Apply(ops);
-            return applied.Success ? Finish(applied, touched, null) : RaidInventoryResult.Failed(applied.Error, applied.FailedOpIndex);
+            ApplyResult applied = apply ? _tree.Apply(ops) : _tree.Check(ops);
+            if (applied.Success)
+            {
+                // If no changes were actually made, no need to do finishing process, just return a success with the applyresult.
+                return apply ? Finish(applied, touched, null) : RaidInventoryResult.Succeeded(applied, null, null, null);
+            }
+
+            return RaidInventoryResult.Failed(applied.Error, applied.FailedOpIndex);
+
         }
 
         /// <summary>
@@ -473,7 +493,7 @@ namespace RaidZero.Raid
         /// in it (<see cref="RaidInventoryErrorCodes.NothingToReload"/>), or no room for the one coming out
         /// (<see cref="InventoryErrorCodes.NoSpace"/>).
         /// </summary>
-        public RaidInventoryResult Reload(string playerId, string weaponSlot)
+        public RaidInventoryResult Reload(string playerId, string weaponSlot, bool doReload = true)
         {
             var player = FindActive(playerId);
             if (player == null || !_tree.TryGet(player.CharacterId, out var character))
@@ -488,9 +508,34 @@ namespace RaidZero.Raid
                 return RaidInventoryResult.Failed(new InventoryError(gun?.Id, RaidInventoryErrorCodes.NothingToReload,
                     gun == null ? "No gun in '" + weaponSlot + "'." : "That doesn't take a magazine."));
             }
-
             var current = gun.ChildInSlot(SlotNames.Magazine);
             var carriers = new[] { SlotNames.Rig, SlotNames.Backpack }.Select(character.ChildInSlot).Where(c => c != null).ToList();
+            ItemNode best = MagazineAvailable(gun, current, carriers, spec);
+
+            if (best == null)
+            {
+                return RaidInventoryResult.Failed(new InventoryError(gun.Id, RaidInventoryErrorCodes.NothingToReload, "No fuller magazine in your rig or backpack."));
+            }
+
+            var into = InventoryTarget.NamedSlot(gun.Id, SlotNames.Magazine);
+            if (current == null)
+            {
+                var magIntoOp = InventoryOp.Move(best.Id, into);
+                return Apply(playerId, new[] { InventoryOp.Move(best.Id, into) });
+            }
+
+            foreach (var place in new[] { _tree.ParentOf(best.Id) }.Concat(carriers).Distinct())
+            {
+                var ops = new[] { InventoryOp.Move(current.Id, InventoryTarget.AnyGridSpot(place.Id)), InventoryOp.Move(best.Id, into) };
+                return doReload ? Apply(playerId, ops) : Check(playerId, ops);
+
+            }
+
+            return RaidInventoryResult.Failed(new InventoryError(current.Id, InventoryErrorCodes.NoSpace, "No room for the magazine coming out."));
+        }
+
+        private ItemNode MagazineAvailable(ItemNode gun, ItemNode current, List<ItemNode> carriers, SlotSpec spec)
+        {
             ItemNode best = null;
             int bestRounds = RoundsIn(current);
             foreach (var carrier in carriers)
@@ -504,28 +549,7 @@ namespace RaidZero.Raid
                     }
                 }
             }
-
-            if (best == null)
-            {
-                return RaidInventoryResult.Failed(new InventoryError(gun.Id, RaidInventoryErrorCodes.NothingToReload, "No fuller magazine in your rig or backpack."));
-            }
-
-            var into = InventoryTarget.NamedSlot(gun.Id, SlotNames.Magazine);
-            if (current == null)
-            {
-                return Apply(playerId, new[] { InventoryOp.Move(best.Id, into) });
-            }
-
-            foreach (var place in new[] { _tree.ParentOf(best.Id) }.Concat(carriers).Distinct())
-            {
-                var ops = new[] { InventoryOp.Move(current.Id, InventoryTarget.AnyGridSpot(place.Id)), InventoryOp.Move(best.Id, into) };
-                if (_tree.Check(ops).Success)
-                {
-                    return Apply(playerId, ops);
-                }
-            }
-
-            return RaidInventoryResult.Failed(new InventoryError(current.Id, InventoryErrorCodes.NoSpace, "No room for the magazine coming out."));
+            return best;
         }
 
         private static int RoundsIn(ItemNode magazine) => magazine?.ChildInSlot(SlotNames.Rounds)?.Quantity ?? 0;
