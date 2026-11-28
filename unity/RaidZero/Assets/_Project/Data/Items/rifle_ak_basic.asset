@@ -53,4 +53,4 @@ MonoBehaviour:
         recoilVertical: 10
         recoilHorizontal: 2
         accuracy: 10
-        reloadTime: 0
+        reloadTime: 2

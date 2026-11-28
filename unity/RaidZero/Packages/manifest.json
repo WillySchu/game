@@ -3,6 +3,7 @@
     "com.raidzero.backendclient": "file:../../../shared/Game.BackendClient",
     "com.raidzero.raid": "file:../../../shared/Game.Raid",
     "com.raidzero.shared": "file:../../../shared/Game.Shared",
+    "com.unity.ai.navigation": "2.0.17",
     "com.unity.collab-proxy": "2.13.6",
     "com.unity.dedicated-server": "3.0.0",
     "com.unity.ide.rider": "3.1.0",

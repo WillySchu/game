@@ -2,6 +2,7 @@ using UnityEngine;
 using FishNet.Connection;
 using FishNet.Object;
 using FishNet.Object.Synchronizing;
+using RaidZero.Shared.Inventory;
 
 
 namespace RaidZero.Shared
@@ -19,11 +20,20 @@ namespace RaidZero.Shared
     {
         protected Utils.SyncedRandom _random;
         public Utils.SyncedRandom SyncedRandom => _random;
+
+        // Access to weapon if entity has them, return null by default.
+        public virtual bool HasGun => false;
+        public virtual ItemNode GunItem => null;
+        public virtual string GunSlot => "";
         private readonly SyncVar<uint> _baseSeed = new();
 
         protected MoveController _moveController;
+        public MoveController GetMoveController() => _moveController;
 
-        public void Awake()
+        // Tells the entity to pull relevant info from the server.
+        public abstract void Refresh();
+
+        public virtual void Awake()
         {
             _moveController = GetComponent<MoveController>();
         }

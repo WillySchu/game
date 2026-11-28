@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using RaidZero.Shared.Inventory;
 using UnityEngine;
 
 namespace RaidZero.Items
@@ -79,5 +80,20 @@ namespace RaidZero.Items
     {
         public string itemType => ItemTags.Medical;
         public float healing;
+    }
+
+    public static class ItemUtils
+    {
+        // An item's stats from its asset, or null: no item, no asset, no stats, or stats of another kind.
+        public static T StatsOf<T>(ItemNode item) where T : class, IItemStats
+        {
+            if (item == null || ItemLibrary.Instance == null)
+            {
+                return null;
+            }
+
+            var asset = ItemLibrary.Instance.Find(item.DefId);
+            return asset != null ? asset.Stats as T : null;
+        }
     }
 }

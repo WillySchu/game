@@ -3,6 +3,7 @@ using FishNet.Object;
 using FishNet.Object.Prediction;
 using FishNet.Transporting;
 using System.Collections.Generic;
+using System;
 
 
 namespace RaidZero.Shared
@@ -31,6 +32,8 @@ namespace RaidZero.Shared
           [SerializeField] private float _friction = 0.1f;
           [Tooltip("Friction applied to the character in the air when no input is given. Multiplier applied per tick. 0 = full stop, 1 = no friction.")]
           [SerializeField] private float _airFriction = 1f;
+          [Tooltip("Minimum input magnitude for friction to apply.")]
+          [SerializeField] private float _frictionMagnitude = 0.1f;
 
           // Values that need reconciliation for client-side prediction.
           public struct MoveState
@@ -79,7 +82,7 @@ namespace RaidZero.Shared
           private CharacterController _controller;
           private LivingEntity _controllerEntity;
 
-          public void Replicate(MoveActions actions)
+          public void Replicate(MoveActions actions, ReplicateState state)
           {
                _currentActions = actions;
                _currentDeltaTime = (float)base.TimeManager.TickDelta;
@@ -87,12 +90,21 @@ namespace RaidZero.Shared
                Move();
           }
 
-          public MoveState GetMoveState() => _state;
+          public MoveState GetMoveState()
+          {
+               _state.Position = transform.position;
+               _state.Rotation = transform.rotation;
+               return _state;
+          }
           public void Reconcile(MoveState state)
           {
                _controller.enabled = false;
                _state = state;
                transform.SetPositionAndRotation(state.Position, state.Rotation);
+               if(_cameraMount != null)
+               {
+                    _cameraMount.transform.localRotation = Quaternion.Euler(state.XRotation, 0f, 0f);
+               }
                _controller.enabled = true;
           }
 
@@ -121,6 +133,8 @@ namespace RaidZero.Shared
                }
 
                _state.CurrentMoveSpeed = _walkSpeed;
+               _state.Position = transform.position;
+               _state.Rotation = transform.rotation;
           }
 
           public void Look()
@@ -143,7 +157,7 @@ namespace RaidZero.Shared
                {
                     _state.Velocity.y = -2f; // Small downward force to keep the character grounded.
                }
-               if (_currentActions.Move.magnitude < 0.1f)
+               if (_currentActions.Move.magnitude < _frictionMagnitude)
                {
                     // Apply friction when input is below threshold.
                     float friction = _state.Grounded ? _friction : _airFriction;
