@@ -527,7 +527,11 @@ namespace RaidZero.Raid
             foreach (var place in new[] { _tree.ParentOf(best.Id) }.Concat(carriers).Distinct())
             {
                 var ops = new[] { InventoryOp.Move(current.Id, InventoryTarget.AnyGridSpot(place.Id)), InventoryOp.Move(best.Id, into) };
-                return doReload ? Apply(playerId, ops) : Check(playerId, ops);
+                var result = Check(playerId, ops);
+                if (result.Success)
+                {
+                    return doReload ? Apply(playerId, ops) : result;
+                }
 
             }
 
