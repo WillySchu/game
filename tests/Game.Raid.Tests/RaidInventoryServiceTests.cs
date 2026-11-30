@@ -140,6 +140,26 @@ public class RaidInventoryServiceTests
     }
 
     [Fact]
+    public void Checking_SaysWhatApplyWouldDo_WithoutDoingIt()
+    {
+        var sam = Join("sam");
+        var gpu = Node("gpu", "grid", 0, 0);
+        var crate = Crate(gpu);
+        var move = new[] { InventoryOp.Move(gpu.Id, InventoryTarget.AnyGridSpot(Child(sam, "backpack"))) };
+
+        AssertRefused(_raid.Check("sam", move), RaidInventoryErrorCodes.OutOfReach);   // refused as Apply would be
+
+        _raid.Open("sam", crate.Id);
+        var check = _raid.Check("sam", move);
+        AssertOk(check);
+        Assert.Empty(check.Updates);                                                     // nobody's view changes
+        Assert.Equal("elsewhere", RootOfItem(gpu.Id));                                   // still in the crate
+
+        AssertOk(_raid.Apply("sam", move));
+        Assert.Equal(sam.Id, RootOfItem(gpu.Id));
+    }
+
+    [Fact]
     public void EveryoneLookingIntoACrate_SeesItChange()
     {
         var sam = Join("sam");
@@ -517,6 +537,58 @@ public class RaidInventoryServiceTests
         AssertRefused(_raid.Reload("sam", SlotNames.Rig), RaidInventoryErrorCodes.NothingToReload);
         AssertRefused(_raid.Reload("sam", "nonsense"), RaidInventoryErrorCodes.NothingToReload);
         AssertRefused(_raid.Reload("alex", SlotNames.Primary), RaidInventoryErrorCodes.PlayerNotActive);
+    }
+
+    [Fact]
+    public void CheckingAReload_ChangesNothing_ThenTheReloadStillWorks()
+    {
+        // A swap that only works with the old magazine going to the backpack: the rig's one pocket is full.
+        var inRig = Mag(30, "grid", 0, 0);
+        inRig.Rotated = true;
+        var sam = JoinToReload("sam", 3, [inRig], [Mag(30, "grid", 0, 0)]);
+        var old = sam.Children[0].Children[0];
+
+        var check = _raid.Reload("sam", SlotNames.Primary, doReload: false);
+
+        AssertOk(check);
+        Assert.Empty(check.Updates);
+        Assert.Equal(3, _raid.LoadedRounds("sam", SlotNames.Primary));
+        Assert.Equal(sam.Children[0].Id, ParentId(old.Id));     // still in the gun
+        Assert.Equal(sam.Children[1].Id, ParentId(inRig.Id));   // still in the rig
+
+        AssertOk(_raid.Reload("sam", SlotNames.Primary));
+        Assert.Equal(30, _raid.LoadedRounds("sam", SlotNames.Primary));
+        Assert.Equal(sam.Children[2].Id, ParentId(old.Id));
+    }
+
+    [Fact]
+    public void CheckingAReload_OfAnEmptyGun_DoesntLoadIt()
+    {
+        var mag = Mag(12, "grid", 0, 0);
+        var sam = JoinToReload("sam", null, [], [mag]);
+
+        var check = _raid.Reload("sam", SlotNames.Primary, doReload: false);
+
+        AssertOk(check);
+        Assert.Empty(check.Updates);
+        Assert.Equal(0, _raid.LoadedRounds("sam", SlotNames.Primary));
+        Assert.Equal(sam.Children[2].Id, ParentId(mag.Id));     // still in the backpack
+
+        AssertOk(_raid.Reload("sam", SlotNames.Primary));
+        Assert.Equal(12, _raid.LoadedRounds("sam", SlotNames.Primary));
+    }
+
+    [Fact]
+    public void CheckingAReload_IsRefused_WhereReloadingWouldBe()
+    {
+        var inRig = Mag(30, "grid", 0, 0);
+        inRig.Rotated = true;
+        var sam = JoinToReload("sam", 10, [inRig], backpack: null);
+        JoinToReload("alex", 5, [], [Mag(5, "grid", 0, 0)]);
+
+        AssertRefused(_raid.Reload("sam", SlotNames.Primary, doReload: false), InventoryErrorCodes.NoSpace);
+        Assert.Equal(sam.Children[1].Id, ParentId(inRig.Id));
+        AssertRefused(_raid.Reload("alex", SlotNames.Primary, doReload: false), RaidInventoryErrorCodes.NothingToReload);
     }
 
     private string? ParentId(string itemId)
