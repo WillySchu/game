@@ -520,12 +520,10 @@ namespace RaidZero.Raid
             var into = InventoryTarget.NamedSlot(gun.Id, SlotNames.Magazine);
             if (current == null)
             {
+                // An empty gun: nothing comes out, so there's no other place to try. Refused here, it's refused.
                 var ops = new[] { InventoryOp.Move(best.Id, into) };
                 var result = Check(playerId, ops);
-                if (result.Success)
-                {
-                    return doReload ? Apply(playerId, ops) : result;
-                }
+                return result.Success && doReload ? Apply(playerId, ops) : result;
             }
 
             foreach (var place in new[] { _tree.ParentOf(best.Id) }.Concat(carriers).Distinct())
